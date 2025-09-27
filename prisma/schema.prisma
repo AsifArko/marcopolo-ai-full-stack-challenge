@@ -1,0 +1,470 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  password      String?   // For manual signup
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // NextAuth.js relations
+  accounts Account[]
+  sessions Session[]
+
+  // Application relations
+  dataSourceConnections DataSourceConnection[]
+  chatSessions          ChatSession[]
+  campaigns             Campaign[]
+  performanceMetrics    PerformanceMetric[]
+  performanceAlerts     PerformanceAlert[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verificationtokens")
+}
+
+model DataSourceConnection {
+  id           String   @id @default(cuid())
+  userId       String
+  sourceType   String   // 'gtm' | 'facebook' | 'shopify'
+  status       String   @default("active") // 'active' | 'inactive' | 'error'
+  connectionData Json   // Encrypted credentials and settings
+  lastSync     DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Indexes for performance
+  @@index([userId])
+  @@index([sourceType])
+  @@index([status])
+  @@index([userId, sourceType])
+  @@index([userId, status])
+  @@map("data_source_connections")
+}
+
+model ChatSession {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+  campaigns Campaign[]
+
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  sessionId String
+  role      String   // 'user' | 'assistant'
+  content   String
+  metadata  Json?    // Additional message metadata
+  createdAt DateTime @default(now())
+
+  // Relations
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  // Indexes for performance
+  @@index([sessionId])
+  @@index([role])
+  @@index([createdAt])
+  @@index([sessionId, createdAt])
+  @@map("chat_messages")
+}
+
+model Campaign {
+  id        String   @id @default(cuid())
+  userId    String
+  sessionId String?
+  name      String
+  data      Json     // Campaign data structure
+  status    String   @default("draft") // 'draft' | 'scheduled' | 'running' | 'completed' | 'failed'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session ChatSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  analytics CampaignAnalytics?
+
+  // Indexes for performance
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@map("campaigns")
+}
+
+model EmailTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  subject     String
+  html        String
+  text        String?
+  variables   Json     // Template variables
+  category    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  campaigns EmailCampaign[]
+
+  @@map("email_templates")
+}
+
+model SMSTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  message     String
+  variables   Json     // Template variables
+  category    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  campaigns SMSCampaign[]
+
+  @@map("sms_templates")
+}
+
+model PushTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  title       String
+  body        String
+  actions     Json?    // Push actions
+  category    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("push_templates")
+}
+
+model WhatsAppTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  language    String
+  category    String
+  components  Json     // Template components
+  status      String   @default("PENDING") // 'APPROVED' | 'PENDING' | 'REJECTED'
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  campaigns WhatsAppCampaign[]
+
+  @@map("whatsapp_templates")
+}
+
+model EmailCampaign {
+  id          String   @id @default(cuid())
+  campaignId  String   @unique
+  subject     String
+  content     String
+  recipients  Json     // Array of email addresses
+  schedule    Json?    // Schedule configuration
+  templateId  String?
+  status      String   @default("draft") // 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed'
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  template EmailTemplate? @relation(fields: [templateId], references: [id])
+
+  @@map("email_campaigns")
+}
+
+model SMSCampaign {
+  id          String   @id @default(cuid())
+  campaignId  String   @unique
+  message     String
+  recipients  Json     // Array of phone numbers
+  schedule    Json?    // Schedule configuration
+  templateId  String?
+  provider    String   @default("twilio") // 'twilio' | 'sendgrid' | 'aws-sns'
+  status      String   @default("draft") // 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed'
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  template SMSTemplate? @relation(fields: [templateId], references: [id])
+
+  @@map("sms_campaigns")
+}
+
+model PushCampaign {
+  id          String   @id @default(cuid())
+  campaignId  String   @unique
+  title       String
+  body        String
+  recipients  Json     // Array of user IDs or tokens
+  schedule    Json?    // Schedule configuration
+  actions     Json?    // Push actions
+  status      String   @default("draft") // 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed'
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("push_campaigns")
+}
+
+model WhatsAppCampaign {
+  id          String   @id @default(cuid())
+  campaignId  String   @unique
+  message     String
+  recipients  Json     // Array of phone numbers
+  schedule    Json?    // Schedule configuration
+  templateId  String?
+  status      String   @default("draft") // 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed'
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  template WhatsAppTemplate? @relation(fields: [templateId], references: [id])
+
+  @@map("whatsapp_campaigns")
+}
+
+model MultiChannelCampaign {
+  id          String   @id @default(cuid())
+  campaignId  String   @unique
+  name        String
+  channels    Json     // Array of channel configurations
+  sequence    Json?    // Channel sequencing
+  coordination Json?   // Coordination rules
+  schedule    Json?    // Schedule configuration
+  status      String   @default("draft") // 'draft' | 'scheduled' | 'running' | 'completed' | 'failed'
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("multi_channel_campaigns")
+}
+
+model CampaignAnalytics {
+  id          String   @id @default(cuid())
+  campaignId  String   @unique
+  metrics     Json     // Analytics metrics
+  channelBreakdown Json? // Per-channel metrics
+  crossChannelInteractions Json? // Cross-channel interactions
+  overallPerformance Json? // Overall performance metrics
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  metricsData AnalyticsMetric[]
+  reports AnalyticsReport[]
+
+  @@map("campaign_analytics")
+}
+
+model AnalyticsMetric {
+  id          String   @id @default(cuid())
+  campaignAnalyticsId String
+  metricType  String   // 'impression' | 'click' | 'conversion' | 'engagement' | 'cost' | 'revenue'
+  channel     String?  // Channel type if channel-specific
+  value       Float
+  timestamp   DateTime @default(now())
+  metadata    Json?    // Additional metric metadata
+  createdAt   DateTime @default(now())
+
+  // Relations
+  campaignAnalytics CampaignAnalytics @relation(fields: [campaignAnalyticsId], references: [id], onDelete: Cascade)
+
+  // Indexes for performance
+  @@index([campaignAnalyticsId])
+  @@index([metricType])
+  @@index([channel])
+  @@index([timestamp])
+  @@index([campaignAnalyticsId, metricType])
+  @@index([campaignAnalyticsId, timestamp])
+  @@index([metricType, timestamp])
+  @@map("analytics_metrics")
+}
+
+model AnalyticsReport {
+  id          String   @id @default(cuid())
+  campaignAnalyticsId String
+  reportType  String   // 'performance' | 'channel' | 'audience' | 'custom'
+  title       String
+  description String?
+  data        Json     // Report data structure
+  filters     Json?    // Applied filters
+  generatedAt DateTime @default(now())
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  campaignAnalytics CampaignAnalytics @relation(fields: [campaignAnalyticsId], references: [id], onDelete: Cascade)
+
+  @@map("analytics_reports")
+}
+
+model AnalyticsAlert {
+  id          String   @id @default(cuid())
+  userId      String
+  campaignId  String?
+  name        String
+  description String?
+  metric      String   // Metric to monitor
+  condition   String   // 'greater_than' | 'less_than' | 'equals' | 'changes_by'
+  threshold   Float
+  isActive    Boolean  @default(true)
+  lastTriggered DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("analytics_alerts")
+}
+
+model AnalyticsCache {
+  id          String   @id @default(cuid())
+  cacheKey    String   @unique
+  data        Json
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@map("analytics_cache")
+}
+
+model PerformanceMetric {
+  id                String   @id @default(cuid())
+  userId            String
+  url               String
+  userAgent         String
+  lcp               Float?   // Largest Contentful Paint
+  fid               Float?   // First Input Delay
+  cls               Float?   // Cumulative Layout Shift
+  fcp               Float?   // First Contentful Paint
+  ttfb              Float?   // Time to First Byte
+  pageLoadTime      Float?   // Page load time
+  domContentLoaded  Float?   // DOM content loaded time
+  resourceLoadTime  Float?   // Resource load time
+  memoryUsage       Json?    // Memory usage data
+  networkInfo       Json?    // Network information
+  userInteractions  Json?    // User interaction data
+  timestamp         DateTime @default(now())
+  createdAt         DateTime @default(now())
+
+  // Relations
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Indexes for performance
+  @@index([userId])
+  @@index([timestamp])
+  @@index([userId, timestamp])
+  @@index([url])
+  @@map("performance_metrics")
+}
+
+model PerformanceAlert {
+  id            String    @id @default(cuid())
+  userId        String
+  name          String
+  description   String?
+  metric        String    // Metric to monitor
+  condition     String    // 'greater_than' | 'less_than' | 'equals' | 'changes_by' | 'percentage_change'
+  threshold     Float
+  isActive      Boolean   @default(true)
+  lastTriggered DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Indexes for performance
+  @@index([userId])
+  @@index([isActive])
+  @@index([userId, isActive])
+  @@map("performance_alerts")
+}
+
+model DataSyncJob {
+  id              String   @id @default(cuid())
+  connectionId    String
+  status          String   @default("pending") // 'pending' | 'running' | 'completed' | 'failed'
+  startTime       DateTime @default(now())
+  endTime         DateTime?
+  recordsProcessed Int     @default(0)
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("data_sync_jobs")
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String   // 'info' | 'success' | 'warning' | 'error'
+  title       String
+  message     String
+  actions     Json?    // Notification actions
+  read        Boolean  @default(false)
+  persistent  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@map("notifications")
+}

@@ -1,0 +1,999 @@
+# PROPRIETARY SOFTWARE - CODING CHALLENGE SUBMISSION
+#
+# Copyright (c) 2025 Asif Imtiyaz Chowdhury. All rights reserved.
+#
+# This software is proprietary and confidential. It is provided solely for
+# evaluation purposes in connection with a coding challenge/technical assessment.
+#
+# RESTRICTIONS:
+# - NO COMMERCIAL USE
+# - NO COPYING, MODIFICATION, OR DISTRIBUTION
+# - NO DERIVATIVE WORKS
+# - NO REVERSE ENGINEERING
+#
+# By accessing this file, you agree to be bound by the terms of the LICENSE file.
+# Any unauthorized use is strictly prohibited and may result in legal action.
+#
+
+openapi: 3.0.3
+info:
+  title: MarcoPolo Challenge API
+  description: |
+    Comprehensive API for the MarcoPolo Challenge application - a multi-channel marketing campaign management platform with AI-powered features.
+
+    ## Features
+    - Multi-channel campaign management (Email, SMS, Push, WhatsApp)
+    - AI-powered campaign generation and optimization
+    - Real-time analytics and reporting
+    - Data source integration
+    - Performance monitoring
+    - Security and compliance features
+
+    ## Authentication
+    All API endpoints require authentication using NextAuth.js with JWT tokens.
+
+    ## Rate Limiting
+    API endpoints are rate-limited to prevent abuse. See individual endpoint documentation for specific limits.
+
+    ## Security
+    - All requests must use HTTPS
+    - Input validation is enforced on all endpoints
+    - CORS is configured for security
+    - Security headers are applied to all responses
+  version: 1.0.0
+  contact:
+    name: MarcoPolo Challenge Support
+    email: support@marcopolo-challenge.com
+    url: https://marcopolo-challenge.com/support
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.marcopolo-challenge.com/v1
+    description: Production server
+  - url: https://staging-api.marcopolo-challenge.com/v1
+    description: Staging server
+  - url: http://localhost:3000/api
+    description: Development server
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/signin:
+    post:
+      tags:
+        - Authentication
+      summary: User Sign In
+      description: Authenticate user with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserLogin"
+            example:
+              email: "user@example.com"
+              password: "SecurePassword123!"
+      responses:
+        "200":
+          description: Successful authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitResponse"
+
+  /auth/signup:
+    post:
+      tags:
+        - Authentication
+      summary: User Registration
+      description: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserRegistration"
+            example:
+              email: "newuser@example.com"
+              password: "SecurePassword123!"
+              confirmPassword: "SecurePassword123!"
+              name: "John Doe"
+      responses:
+        "201":
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+        "409":
+          description: User already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /campaigns:
+    get:
+      tags:
+        - Campaigns
+      summary: List Campaigns
+      description: Retrieve a list of campaigns for the authenticated user
+      parameters:
+        - name: page
+          in: query
+          description: Page number for pagination
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: Number of campaigns per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          description: Filter by campaign status
+          schema:
+            type: string
+            enum: [draft, active, paused, completed, cancelled]
+        - name: channel
+          in: query
+          description: Filter by channel type
+          schema:
+            type: string
+            enum: [email, sms, push, whatsapp]
+      responses:
+        "200":
+          description: List of campaigns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignListResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    post:
+      tags:
+        - Campaigns
+      summary: Create Campaign
+      description: Create a new marketing campaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignCreate"
+            example:
+              name: "Summer Sale Campaign"
+              description: "Promote summer sale with 20% discount"
+              channels: ["email", "sms"]
+              targetAudience:
+                demographics:
+                  ageRange: [25, 45]
+                  gender: "all"
+                  location: "United States"
+                interests: ["fashion", "shopping"]
+              budget:
+                total: 5000
+                daily: 500
+              schedule:
+                startDate: "2024-06-01T00:00:00Z"
+                endDate: "2024-06-30T23:59:59Z"
+                timezone: "America/New_York"
+      responses:
+        "201":
+          description: Campaign created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /campaigns/{id}:
+    get:
+      tags:
+        - Campaigns
+      summary: Get Campaign
+      description: Retrieve a specific campaign by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Campaign ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Campaign details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+        "404":
+          description: Campaign not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    put:
+      tags:
+        - Campaigns
+      summary: Update Campaign
+      description: Update an existing campaign
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Campaign ID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignUpdate"
+      responses:
+        "200":
+          description: Campaign updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+        "404":
+          description: Campaign not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    delete:
+      tags:
+        - Campaigns
+      summary: Delete Campaign
+      description: Delete a campaign
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Campaign ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Campaign deleted successfully
+        "404":
+          description: Campaign not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /campaigns/generate:
+    post:
+      tags:
+        - Campaigns
+      summary: Generate Campaign with AI
+      description: Use AI to generate campaign content and strategy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignGenerationRequest"
+            example:
+              objective: "Increase sales for summer collection"
+              targetAudience: "Young adults aged 18-35 interested in fashion"
+              budget: 3000
+              channels: ["email", "social_media"]
+              tone: "casual"
+              duration: "2 weeks"
+      responses:
+        "200":
+          description: AI-generated campaign
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignGenerationResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /analytics:
+    get:
+      tags:
+        - Analytics
+      summary: Get Analytics Data
+      description: Retrieve analytics data for campaigns
+      parameters:
+        - name: campaignId
+          in: query
+          description: Filter by campaign ID
+          schema:
+            type: string
+            format: uuid
+        - name: startDate
+          in: query
+          description: Start date for analytics period
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          description: End date for analytics period
+          schema:
+            type: string
+            format: date
+        - name: metrics
+          in: query
+          description: Comma-separated list of metrics to retrieve
+          schema:
+            type: string
+            enum: [impressions, clicks, conversions, revenue, engagement]
+        - name: aggregation
+          in: query
+          description: Data aggregation level
+          schema:
+            type: string
+            enum: [hourly, daily, weekly, monthly]
+            default: daily
+      responses:
+        "200":
+          description: Analytics data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsResponse"
+        "400":
+          description: Invalid parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /ai/chat:
+    post:
+      tags:
+        - AI Assistant
+      summary: Chat with AI Assistant
+      description: Interact with the AI assistant for campaign help and suggestions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+            example:
+              message: "How can I improve my email campaign open rates?"
+              context:
+                campaignId: "123e4567-e89b-12d3-a456-426614174000"
+                userId: "user123"
+      responses:
+        "200":
+          description: AI response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /data-sources:
+    get:
+      tags:
+        - Data Sources
+      summary: List Data Sources
+      description: Retrieve configured data sources
+      responses:
+        "200":
+          description: List of data sources
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSourceListResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    post:
+      tags:
+        - Data Sources
+      summary: Create Data Source
+      description: Add a new data source integration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataSourceCreate"
+            example:
+              name: "Customer Database"
+              type: "database"
+              description: "Main customer database"
+              config:
+                host: "db.example.com"
+                port: 5432
+                database: "customers"
+                ssl: true
+      responses:
+        "201":
+          description: Data source created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSource"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        image:
+          type: string
+          format: uri
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - email
+        - name
+
+    UserLogin:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+      required:
+        - email
+        - password
+
+    UserRegistration:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        confirmPassword:
+          type: string
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+      required:
+        - email
+        - password
+        - confirmPassword
+        - name
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        token:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+
+    Campaign:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        channels:
+          type: array
+          items:
+            type: string
+            enum: [email, sms, push, whatsapp]
+        status:
+          type: string
+          enum: [draft, active, paused, completed, cancelled]
+        targetAudience:
+          $ref: "#/components/schemas/TargetAudience"
+        budget:
+          $ref: "#/components/schemas/Budget"
+        schedule:
+          $ref: "#/components/schemas/Schedule"
+        metrics:
+          $ref: "#/components/schemas/CampaignMetrics"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - channels
+        - status
+
+    CampaignCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 1000
+        channels:
+          type: array
+          items:
+            type: string
+            enum: [email, sms, push, whatsapp]
+          minItems: 1
+        targetAudience:
+          $ref: "#/components/schemas/TargetAudience"
+        budget:
+          $ref: "#/components/schemas/Budget"
+        schedule:
+          $ref: "#/components/schemas/Schedule"
+      required:
+        - name
+        - channels
+
+    CampaignUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 1000
+        channels:
+          type: array
+          items:
+            type: string
+            enum: [email, sms, push, whatsapp]
+        targetAudience:
+          $ref: "#/components/schemas/TargetAudience"
+        budget:
+          $ref: "#/components/schemas/Budget"
+        schedule:
+          $ref: "#/components/schemas/Schedule"
+
+    TargetAudience:
+      type: object
+      properties:
+        demographics:
+          type: object
+          properties:
+            ageRange:
+              type: array
+              items:
+                type: integer
+                minimum: 13
+                maximum: 100
+              minItems: 2
+              maxItems: 2
+            gender:
+              type: string
+              enum: [male, female, other, all]
+            location:
+              type: string
+              maxLength: 100
+        interests:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 20
+        behaviors:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 20
+
+    Budget:
+      type: object
+      properties:
+        total:
+          type: number
+          minimum: 0
+          maximum: 1000000
+        daily:
+          type: number
+          minimum: 0
+          maximum: 100000
+
+    Schedule:
+      type: object
+      properties:
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+          maxLength: 50
+
+    CampaignMetrics:
+      type: object
+      properties:
+        impressions:
+          type: integer
+          minimum: 0
+        clicks:
+          type: integer
+          minimum: 0
+        conversions:
+          type: integer
+          minimum: 0
+        revenue:
+          type: number
+          minimum: 0
+        engagement:
+          type: number
+          minimum: 0
+          maximum: 100
+
+    CampaignListResponse:
+      type: object
+      properties:
+        campaigns:
+          type: array
+          items:
+            $ref: "#/components/schemas/Campaign"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+
+    CampaignGenerationRequest:
+      type: object
+      properties:
+        objective:
+          type: string
+          description: Campaign objective
+        targetAudience:
+          type: string
+          description: Target audience description
+        budget:
+          type: number
+          minimum: 0
+        channels:
+          type: array
+          items:
+            type: string
+            enum: [email, sms, push, whatsapp, social_media]
+        tone:
+          type: string
+          enum: [professional, casual, friendly, urgent]
+        duration:
+          type: string
+          description: Campaign duration
+      required:
+        - objective
+        - targetAudience
+
+    CampaignGenerationResponse:
+      type: object
+      properties:
+        campaign:
+          $ref: "#/components/schemas/Campaign"
+        suggestions:
+          type: array
+          items:
+            type: string
+        insights:
+          type: array
+          items:
+            type: string
+
+    AnalyticsResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsDataPoint"
+        summary:
+          $ref: "#/components/schemas/AnalyticsSummary"
+        period:
+          $ref: "#/components/schemas/DateRange"
+
+    AnalyticsDataPoint:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        metrics:
+          $ref: "#/components/schemas/CampaignMetrics"
+
+    AnalyticsSummary:
+      type: object
+      properties:
+        totalImpressions:
+          type: integer
+        totalClicks:
+          type: integer
+        totalConversions:
+          type: integer
+        totalRevenue:
+          type: number
+        averageEngagement:
+          type: number
+
+    DateRange:
+      type: object
+      properties:
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+
+    ChatRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        context:
+          type: object
+          properties:
+            campaignId:
+              type: string
+              format: uuid
+            userId:
+              type: string
+      required:
+        - message
+
+    ChatResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        suggestions:
+          type: array
+          items:
+            type: string
+        metadata:
+          type: object
+
+    DataSource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+          enum: [database, api, file, email, crm, analytics]
+        description:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive, error]
+        lastSync:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - type
+        - status
+
+    DataSourceCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        type:
+          type: string
+          enum: [database, api, file, email, crm, analytics]
+        description:
+          type: string
+          maxLength: 500
+        config:
+          type: object
+        credentials:
+          type: object
+          properties:
+            encrypted:
+              type: boolean
+            fields:
+              type: object
+      required:
+        - name
+        - type
+        - config
+
+    DataSourceListResponse:
+      type: object
+      properties:
+        dataSources:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSource"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    ValidationErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    RateLimitResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        retryAfter:
+          type: integer
+        limit:
+          type: integer
+        remaining:
+          type: integer
+        resetTime:
+          type: string
+          format: date-time
+
+tags:
+  - name: Authentication
+    description: User authentication and authorization
+  - name: Campaigns
+    description: Marketing campaign management
+  - name: Analytics
+    description: Campaign analytics and reporting
+  - name: AI Assistant
+    description: AI-powered campaign assistance
+  - name: Data Sources
+    description: Data source integration and management

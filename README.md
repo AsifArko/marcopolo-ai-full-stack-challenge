@@ -1,5 +1,3 @@
-# MarcoPolo Challenge
-
 A marketing automation platform built with Next.js 15, featuring multi-channel campaign management, AI-powered analytics, real-time chat assistance, and enterprise-grade security.
 
 ## 🚀 Features
